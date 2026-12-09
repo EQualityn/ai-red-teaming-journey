@@ -1,2 +1,4 @@
 # ai-red-teaming-journey
-Report of learning AI Red Teaming path
+Learning AI Red Teaming path
+
+A repository made for following after progress and building reports about my study path on AI Red Team Engineer.

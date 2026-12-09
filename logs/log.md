@@ -1,0 +1,1 @@
+1. Initiated git repository with main repo folders
