@@ -24,7 +24,6 @@ https://insecure-website.com/products?category=Gifts'--
 
 > *SELECT * FROM products WHERE category = 'Gifts'--' AND released = 1*
 
-
 Another way is to use +OR+1=1-- which is just *TRUE*. We do that with closing the string of your
 data input with **'** symbol
 
@@ -82,7 +81,7 @@ When the specified column index exceeds the number of actual columns in the resu
 
 > The ORDER BY position number 3 is out of range of the number of items in the select list.
 
-The application might actually return the database error in its HTTP response, but it may also issue a generic error response. In other cases, it may simply return no results at all. Either way, as long as you can detect some difference in the response, you can infer how many columns are being returned from the query.
+Success of the query can be determined via difference in the responses, you certainly might receive an error message or no return at all
 
 - Submitting over a series of **UNION SELECT** payloads specifying a different number of null values:
 
@@ -97,21 +96,53 @@ If the number of nulls does not match the number of columns, the database return
 
 NULL is convertible to every common data type, so it maximizes the chance that the payload will succeed when the column count is correct.
 
-As with the **ORDER BY** technique, the application might actually return the database error in its HTTP response, but may return a generic error or simply return no results. When the number of nulls matches the number of columns, the database returns an additional row in the result set, containing null values in each column. The effect on the HTTP response depends on the application's code. If you are lucky, you will see some additional content within the response, such as an extra row on an HTML table. Otherwise, the null values might trigger a different error, such as a NullPointerException. In the worst case, the response might look the same as a response caused by an incorrect number of nulls. This would make this method ineffective.
+As with the **ORDER BY** technique success of the query can be determined via difference in the responses, you certainly might receive an error message or no return at all. When the number of nulls matches the number of columns, the database returns an additional row in the result set, containing null values in each column. You might see some additiona content within the response like an extra row on html table. Response might look the same as a response caused by an incorrect number of nulls. You never know but it's worth testing since it's the sense of pentesting.
 
-### Retrieving data from other database tables
+### Finding columns with a useful data type
 
-With the help of word **UNION** you can retrieve more than allowed from database. Having this form of queries executed in app:
+The interesting data you're looking for is usually in string form, so it means after you've found the amount of columns db has you
+try to ping which column holds the data type you need like in this example for 4 columns:
 
-> *SELECT name, description FROM products WHERE category = 'Gifts'*
+> *' UNION SELECT 'a',NULL,NULL,NULL--*
+> *' UNION SELECT NULL,'a',NULL,NULL--*
+> *' UNION SELECT NULL,NULL,'a',NULL--*
+> *' UNION SELECT NULL,NULL,NULL,'a'--*
 
-It can be modified to:
+if the data is not compatible (column in index is not string) you'll get an error message like:
+
+>Conversion failed when converting the varchar value 'a' to data type int.
+
+**In *'a'* you check the data type of the column and without '' i.e *a* you look for actual data placed in column with given name.**
+**For checking int data type instead of *'a'* any number can be sent like *' UNION SELECT 1337, NULL--***
+
+Otherwise you'll get positive result + additional information
+
+### Using a SQL injection UNION attack to retrieve interesting data
+
+Having determined the number of columns and which columns can hold string data you can retrieve interesting data.
+
+For example:
+
+- The original query returns two columns, both of which can hold string data.
+- The injection point is a quoted string within the *WHERE* clause.
+- The database contains a table called **users** with the columns **username** and **password**.
+
+So you can retrieve the contents of the **users** table via query:
 
 > *' UNION SELECT username, password FROM users--*
 
-which will return all usernames and passwords from users.
+**You certainly need to know the name of the table and the names of the columns of the database you're performing attack on. How? -> [here](#examining-the-database-in-sql-injection-attacks)**
 
-### Examining the database in SQL injection attacks
+### Retrieving multiple values within a single column
+
+Sometimes query might return only a single column but you want your query to return multiple values in this single column. This can be done via gluing values by using **| |**
+and **~** as a separator(optional).
+
+> *' UNION SELECT username || '~' || password FROM users--*
+
+Otherwise you might just sent 2 queries for **username** and **password** separately but there might not be direct correspondence in order so better glue to one column.
+
+## Examining the database in SQL injection attacks
 
 To exploit SQL injection vulnerabilities, it's often necessary to find information about the database. This includes:
 
@@ -124,12 +155,19 @@ With a **UNION** attack type you can find oud DB version:
 
 > *' UNION SELECT @@version--*
 
+Or as mentioned in [UNION_accacks](#sql-injection-union-attacks) you must find a valid string column like here in second position:
+
+> *' UNION SELECT NULL, @@version--*
+
+**The following are some queries to determine the database version for some popular database types:**
 
 | Database type |	Query |
 | :--------: | :-------: |
 | Microsoft, MySQL |	SELECT @@version |
 | Oracle | SELECT * FROM v$version |
 | PostgreSQL | SELECT version() |
+
+> *' UNION SELECT @@version--*
 
 So the output might look like:
 
@@ -138,7 +176,17 @@ Mar 18 2018 09:11:49
 Copyright (c) Microsoft Corporation
 Standard Edition (64-bit) on Windows Server 2016 Standard 10.0 <X64> (Build 14393: ) (Hypervisor) 
 
-For Oracle DB every **SELECT** must specify a table to select from have its **FROM** so if you don't know the name of the table,
-you can used built-in one called **dual**
+**Database-specific syntax**
 
-> *' UNION SELECT v$version-- FROM dual* 
+For Oracle DB every **SELECT** must specify a table to select from have its **FROM** so if you don't know the name of the table,
+you can used built-in one called **dual**. So the query for oracle would look like:
+
+> *' UNION SELECT BANNER FROM v$version--*
+or of course:
+> *' UNION SELECT BANNER, NULL FROM v$version--*
+
+**BANNER** - is a keyword for information of DB in ORACLE
+
+for more examples see cheat sheet: https://portswigger.net/web-security/sql-injection/cheat-sheet
+
+**Knowing information about DB we're now able to perform [UNION_attacks](#sql-injection-union-attacks)**
