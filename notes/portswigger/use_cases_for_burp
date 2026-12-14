@@ -1,0 +1,7 @@
+### Use case for Repeater and SQL injections:
+
+1. Turn on interceptor in your app on tab **Proxy** then turn on proxy on the site you are examining.
+2. Try filling a form or clicking somewhere where you would've try to do sql injection.
+3. Take the **HTTP-request** (usually it is **GET-request**) from interceptor tab that you've just created and click *Ctrl+R* to send it to repeater.
+4. By pasting your query in raw format and clicking Ctrl+U you can refactor it to URL-compatible form.
+5. Now you can ping the site via repeater and receive information for the next queries
