@@ -230,6 +230,71 @@ for more examples see cheat sheet: https://portswigger.net/web-security/sql-inje
 
 **Knowing information about DB we're now able to perform [UNION attacks](#sql-injection-union-attacks)**
 
+## Blind SQL Injections
 
+Blind SQL injection occurs when application principally is vulnerable to SQL injections but HTTP responses don't contain
+the results of the relevant query or useful details about DB errors. So **UNION** aren't as much effective.
+So different techniques must be used.
+
+### Exploiting blind SQL injection by triggering conditional responses
+
+Imagine we have an app that uses tracking cookies to gather some analytics. So request to the app include a cookie like this:
+
+> *Cookie: TrackingId=u5YD3PapBcR4lN3e7Tj4*
+
+Cookies can be seen via Inspect window.
+
+When a request containing **Tracking ID** cookie is processed, the app uses SQL query to check whether this is a known user:
+
+> *SELECT TrackingId FROM TrackedUsers WHERE TrackingId = 'u5YD3PapBcR4lN3e7Tj4'*
+
+This query is vulnerable to SQLi, but the results of it aren't returned to the user. However, the application behaves differently depending on whether the query returns any data. So if submitted any recognized **TrackingId**, the query returns data with "Welcome back" message.
+
+This behavior is enough to exploit the blind SQLi. Further information can be retrieved by triggering different responses conditionally depending on an injected condition.
+
+For example we have two requests containing the following **TrackingID** cookie values in turn:
+
+>*…xyz' AND '1'='1*
+>*…xyz' AND '1'='2*
+
+- The first value causes the query to return results because the injected *AND '1'='1* condition is **TRUE**.
+So "Welcome back" is received.
+
+- The second value doesn't return anything due to **FALSE** of *AND '1'='2*
+
+**This allows us to determine the answer to any single injected condition, and extract data one piece at a time**
+
+Another example. suppose there is a table called **users** with the columns **Username** and **Password**, and a user called **Administrator**.
+How to check whether **users** table exists:
+
+> *select tracking-id from tracking-table where trackingID = 'some_id' and (select 'x' from users LIMIT 1)='x'--'*
+
+So **'x'** is a random letter that table **users** might have and **LIMIT 1** is just one presense of **'x'** in the table. Anyway with returning **TRUE** we can see that the table exists.
+
+Checking that user **administrator** exists in **users**
+
+> *select tracking-id from tracking-table where trackingID = 'some_id' and (select username from users where username = 'administrator')='administrator'--'*
+
+You can determine the password for this user by sending a series of inputs to test the password one character at a time:
+
+> *xyz' AND SUBSTRING((SELECT Password FROM Users WHERE Username = 'Administrator'), 1, 1) > 'm*
+
+So if we get the "Welcome Back" message, that means first character of the password is greater than **m**
+
+Next we try:
+
+> *xyz' AND SUBSTRING((SELECT Password FROM Users WHERE Username = 'Administrator'), 1, 1) > 't*
+
+And if we don't receive "Welcome back" message, that means that the first character ain't greater than **t**
+
+Eventually, we send the following input, which returns the "Welcome back" message, thereby confirming that the first character of the password is **s**:
+
+> *xyz' AND SUBSTRING((SELECT Password FROM Users WHERE Username = 'Administrator'), 1, 1) = 's*
+
+...continue till finding full password.
+
+[Approaching sql injections in Burp Suite](./use_cases_for_burp/#use-case-for-blind-sqli)
+
+**The SUBSTRING function is called SUBSTR on some types of database (Oracle). For more details, see the SQL injection [cheat sheet](https://portswigger.net/web-security/sql-injection/cheat-sheet).**
 
 [Approaching sql injections in Burp Suite](./use_cases_for_burp/#use-case-for-repeater-and-sql-injections)
