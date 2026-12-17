@@ -2,7 +2,7 @@
 
 1. Turn on interceptor in your app on tab **Proxy** then turn on proxy on the site you are examining.
 2. Try filling a form or clicking somewhere where you would've try to do sql injection.
-3. Take the **HTTP-request** (usually it is **GET-request**) from interceptor tab that you've just created and click *Ctrl+R* to send it to repeater.
+3. Take the **HTTP-request** (usually it is **GET-request**) from interceptor tab that you've just created and click *Ctrl+R* to send it to **Repeater**.
 4. By pasting your query in raw format and clicking *Ctrl+U* you can refactor it to URL-compatible form.
 5. Now you can ping the site via repeater and receive information for the next queries
 
@@ -12,3 +12,17 @@
 2. Check whether parameter (Tracking ID for example) is vulnerable for blind SQLi (by changing tracking ID and seeing different response from web site)
 3. Confirm that we have **users** table. (again its asking yes/no questions with subquery and **TRUE** TrackingId)
 4. Confirm that username **administrator** exists in the users table.
+5. Enumerating the actual **password** for the **administrator** user
+- Determining the length of the **password**:
+Send the request to **Intruder** to bruteforce the length.
+Add payload (Add §), choose it's data type (Numbers) and type of attack(Sniper).
+Click on "Start attack" and by seeing difference in answer length determine the turning pivot for right password length.
+- Enumerating the password itself.
+1. Send the query to Intruder and choose **brute force** attack type to *MANUALLY* lockpick letter one at a time.
+Add payload for the letter and pick the position in **substring** parameter.
+With return of message with different length - the sign for the letter in password we've been looking for.
+2. Or you can choose **Cluster bomb** attack type for *AUTOMATIC* picking letters but still one letter at a time.
+Choose 2 payloads: one for the message (instead of letter) and one for the **substring** position.
+(It's basically looping over the indexes in password).
+Launch attack and wait for the double loop to finish the job.
+- After Intruder work assemble password from different message length (You can filter returned messages by its content ("Welcome home") message).
